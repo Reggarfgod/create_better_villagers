@@ -1,0 +1,212 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target version/loader to publish'
+        required: true
+        type: choice
+        default: 'all'
+        options:
+          - 'all'
+          - '1.20.1-forge'
+          - '1.20.1-fabric'
+          - '1.21.1-neoforge'
+          - '1.20.1-both'
+      publish_curseforge:
+        description: 'Publish to CurseForge'
+        required: true
+        type: boolean
+        default: true
+      publish_modrinth:
+        description: 'Publish to Modrinth'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: "1.20.1-forge"
+            gradle_project: "1.20.1:forge"
+            artifact_dir: "1.20.1/forge/build/libs"
+            mc_version: "1.20.1"
+            game_versions: "1.20.1"
+            loader: "forge"
+            loader_name: "Forge"
+            dependencies: |
+              better_lib(required){modrinth:2x0ULgTj}{curseforge:1150683}
+              create(required){modrinth:LNytGWDc}{curseforge:328085}
+          - project: "1.20.1-fabric"
+            gradle_project: "1.20.1:fabric"
+            artifact_dir: "1.20.1/fabric/build/libs"
+            mc_version: "1.20.1"
+            game_versions: "1.20.1"
+            loader: "fabric"
+            loader_name: "Fabric"
+            dependencies: |
+              better_lib(required){modrinth:2x0ULgTj}{curseforge:1150683}
+              create(required){modrinth:Xbc0uyRg}{curseforge:624165}
+              fabric-api(required){modrinth:P7dR8mSH}{curseforge:306612}
+          - project: "1.21.1-neoforge"
+            gradle_project: "1.21.1:neoforge"
+            artifact_dir: "1.21.1/neoforge/build/libs"
+            mc_version: "1.21.1"
+            game_versions: "1.21.1"
+            loader: "neoforge"
+            loader_name: "NeoForge"
+            dependencies: |
+              better_lib(required){modrinth:2x0ULgTj}{curseforge:1150683}
+              create(required){modrinth:LNytGWDc}{curseforge:328085}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Filter target
+        id: filter
+        run: |
+          TARGET="${{ inputs.target || 'all' }}"
+          PROJECT="${{ matrix.project }}"
+          MC="${{ matrix.mc_version }}"
+
+          if [ "${{ github.event_name }}" = "push" ] || \
+             [ "$TARGET" = "all" ] || \
+             [ "$TARGET" = "$PROJECT" ] || \
+             { [ "$TARGET" = "1.20.1-both" ] && [ "$MC" = "1.20.1" ]; }; then
+            echo "should_run=true" >> $GITHUB_OUTPUT
+            echo "Proceeding with $PROJECT"
+          else
+            echo "should_run=false" >> $GITHUB_OUTPUT
+            echo "Skipping $PROJECT (target filter: $TARGET)"
+          fi
+
+      - name: Determine mod version
+        if: steps.filter.outputs.should_run == 'true'
+        id: mod_info
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VERSION=$(grep -E "^mod_version\s*=" gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+            if [ -z "$VERSION" ]; then
+              echo "::error::Could not find 'mod_version' in gradle.properties"
+              exit 1
+            fi
+            TAG="v${VERSION}"
+          fi
+          CLEAN_VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "version=${CLEAN_VERSION}" >> $GITHUB_OUTPUT
+          echo "Version: ${CLEAN_VERSION} (Tag: ${TAG})"
+
+      - name: Extract changelog for current version
+        if: steps.filter.outputs.should_run == 'true'
+        env:
+          TARGET_VERSION: ${{ steps.mod_info.outputs.version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          from pathlib import Path
+
+          target_ver = os.environ["TARGET_VERSION"].split("+", 1)[0].strip()
+          repo = os.environ["REPO"]
+          sha = os.environ["SHA"]
+          lines = Path("Changelog.md").read_text(encoding="utf-8").splitlines()
+
+          def extract_section(pattern):
+              regex = re.compile(pattern, re.IGNORECASE)
+              other_ver = re.compile(r"^#\s+.*\[Version:")
+              sep = re.compile(r"^-{10,}\s*$")
+              capturing = False
+              collected = []
+              for line in lines:
+                  if not capturing:
+                      if regex.search(line):
+                          capturing = True
+                          collected.append(line)
+                  else:
+                      if sep.match(line) or other_ver.match(line):
+                          break
+                      collected.append(line)
+              while collected and not collected[-1].strip():
+                  collected.pop()
+              return "\n".join(collected)
+
+          section = extract_section(rf"^#\s+.*\[Version:{re.escape(target_ver)}\]")
+          if not section:
+              section = extract_section(r"^#\s+\[NEW\]")
+          if not section:
+              section = Path("Changelog.md").read_text(encoding="utf-8")
+
+          raw_base = f"https://raw.githubusercontent.com/{repo}/{sha}/.img/"
+          section = section.replace("](.img/", f"]({raw_base}").replace('src=".img/', f'src="{raw_base}')
+
+          Path("release_changelog.md").write_text(section + "\n", encoding="utf-8")
+          print("Extracted release_changelog.md:")
+          print(section)
+          EOF
+
+      - name: Set up JDK 17
+        if: steps.filter.outputs.should_run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up JDK 21
+        if: steps.filter.outputs.should_run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        if: steps.filter.outputs.should_run == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        if: steps.filter.outputs.should_run == 'true'
+        run: chmod +x gradlew
+
+      - name: Build :${{ matrix.gradle_project }}
+        if: steps.filter.outputs.should_run == 'true'
+        run: |
+          # Strip local developer Java home path if present
+          if [ -f "gradle.properties" ]; then
+            sed -i '/^org\.gradle\.java\.home/d' gradle.properties
+          fi
+
+          ./gradlew :${{ matrix.gradle_project }}:build -x test --no-daemon
+
+      - name: Publish to CurseForge & Modrinth
+        if: steps.filter.outputs.should_run == 'true'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ (github.event_name == 'push' || inputs.publish_modrinth) && (secrets.MODRINTH_PROJECT_ID || 'kS90mr4y') || '' }}
+          modrinth-token: ${{ (github.event_name == 'push' || inputs.publish_modrinth) && secrets.MODRINTH_TOKEN || '' }}
+          curseforge-id: ${{ (github.event_name == 'push' || inputs.publish_curseforge) && (secrets.CURSEFORGE_PROJECT_ID || '1108525') || '' }}
+          curseforge-token: ${{ (github.event_name == 'push' || inputs.publish_curseforge) && secrets.CURSEFORGE_TOKEN || '' }}
+          files: ${{ matrix.artifact_dir }}/!(*-@(sources|dev|javadoc|unobf)).jar
+          game-versions: ${{ matrix.game_versions }}
+          loaders: ${{ matrix.loader }}
+          dependencies: ${{ matrix.dependencies }}
+          version: ${{ steps.mod_info.outputs.tag }}+${{ matrix.project }}
+          name: Create: Better Villagers ${{ steps.mod_info.outputs.version }} for ${{ matrix.mc_version }} (${{ matrix.loader_name }})
+          changelog-file: release_changelog.md

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "${mod_authors}"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/create-better-villager",
+    "sources": "https://github.com/Reggarfgod/create_better_villagers",
+    "issues": "https://github.com/Reggarfgod/create_better_villagers/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.reggarf.mods.create_better_villagers.fabric.CreateBetterVillagersFabric"
+    ],
+    "client": [
+      "com.reggarf.mods.create_better_villagers.fabric.CBVFabricClient"
+    ],
+    "modmenu": [
+      "com.reggarf.mods.create_better_villagers.fabric.CBVModMenuCompat"
+    ]
+  },
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~1.20.1",
+    "java": ">=${java_version}",
+    "create": "*",
+    "better_lib": ">=1.0.113"
+  }
+}
