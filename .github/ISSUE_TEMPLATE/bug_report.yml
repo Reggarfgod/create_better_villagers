@@ -1,5 +1,5 @@
 name: Bug report
-description: File a bug report for Create: Better Villagers
+description: "File a bug report for Create: Better Villagers"
 labels: [bug, triage]
 assignees:
   - Reggarfgod
@@ -53,7 +53,7 @@ body:
     id: mod_version
     attributes:
       label: Create Better Villagers version
-      description: The version of Create: Better Villagers installed.
+      description: "The version of Create: Better Villagers installed."
       placeholder: e.g. 2.0.0
     validations:
       required: true

@@ -208,5 +208,5 @@ jobs:
           loaders: ${{ matrix.loader }}
           dependencies: ${{ matrix.dependencies }}
           version: ${{ steps.mod_info.outputs.tag }}+${{ matrix.project }}
-          name: Create: Better Villagers ${{ steps.mod_info.outputs.version }} for ${{ matrix.mc_version }} (${{ matrix.loader_name }})
+          name: "Create: Better Villagers ${{ steps.mod_info.outputs.version }} for ${{ matrix.mc_version }} (${{ matrix.loader_name }})"
           changelog-file: release_changelog.md
