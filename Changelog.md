@@ -7,6 +7,8 @@ Date: Dec 18, 2026
 The Update will be live soon :- https://www.curseforge.com/minecraft/mc-mods/create-better-villager
 checkout full changelogs with image on discord :- https://discord.gg/kb6BntpcYq
 
+> **Note:** Before updating this mod in an existing world, please back up your save first. Because major internal changes were made in this update, existing worlds may crash once or twice after updating. If you experience crashes on an existing world, keep using the old version until you start a new world, and use this updated version for new worlds.
+
 ## What's New
 
 - **Create Config Integration**: Replaced Cloth Config with **Create Config** (`config/create_better_villagers-common.toml`) and Create's native in-game configuration screen across all three loaders (with ModMenu support on Fabric).
