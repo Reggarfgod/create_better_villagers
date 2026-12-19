@@ -155,9 +155,22 @@ jobs:
           }
 
           payload = {"embeds": [embed]}
-          if ping_role and role_id:
-              payload["content"] = f"<@&{role_id}>"
-              payload["allowed_mentions"] = {"roles": [role_id]}
+          cleaned_role = role_id.strip().strip('"').strip("'")
+          role_match = re.fullmatch(r"(?:<@&)?(\d{15,25})>?", cleaned_role)
+          if ping_role and cleaned_role:
+              if role_match:
+                  clean_id = role_match.group(1)
+                  payload["content"] = f"<@&{clean_id}>"
+                  payload["allowed_mentions"] = {"parse": ["roles"]}
+              elif cleaned_role.lower() in ("@everyone", "everyone"):
+                  payload["content"] = "@everyone"
+                  payload["allowed_mentions"] = {"parse": ["everyone"]}
+              elif cleaned_role.lower() in ("@here", "here"):
+                  payload["content"] = "@here"
+                  payload["allowed_mentions"] = {"parse": ["everyone"]}
+              else:
+                  print("::warning::DISCORD_ROLE_ID is not a numeric role ID or <@&ID>; posting without role mention.")
+                  payload["allowed_mentions"] = {"parse": []}
           else:
               payload["allowed_mentions"] = {"parse": []}
 
