@@ -1,5 +1,5 @@
 ChangeLog
-# [NEW] [Version:2.0.0]
+# [NEW] [Version:2.1.1]
 
 Minecraft Version: 1.20.1, 1.21.1 ( Forge, Fabric and Neoforge )
 Date: Dec 18, 2026
